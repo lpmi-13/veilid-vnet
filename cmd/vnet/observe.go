@@ -347,10 +347,18 @@ func nodeReady(self netplan.Node, want int) (line string, ok bool, why string) {
 // egress policy and the sim addresses, and the node's config is rendered), then runs the
 // fence check. A failed check is run again until the deadline, unless a probe that must be
 // blocked got through: that is a leak, and it fails at once.
+// active reports whether a unit is active. systemctl is-active with several units succeeds
+// when any one of them is, so it takes one unit at a time.
+func active(unit string) bool {
+	return exec.Command("systemctl", "is-active", "--quiet", unit).Run() == nil
+}
+
 func fenceOnceSetUp(self netplan.Node, deadline time.Time) fence.Report {
+	// The layer-1 probe runs under systemd-run --wait, which talks to systemd over D-Bus. At
+	// boot the init task starts before D-Bus does (1.2 s and 1.9 s after the kernel).
 	for time.Now().Before(deadline) {
 		_, err := os.Stat(config.ConfigFile)
-		if err == nil && exec.Command("systemctl", "is-active", "--quiet", "vnet-net.service").Run() == nil {
+		if err == nil && active("vnet-net.service") && active("dbus.service") {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)

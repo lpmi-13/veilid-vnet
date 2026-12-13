@@ -36,7 +36,7 @@ playground:
       default: true
       welcome: This is veilid-01, the bootstrap node. It also serves the network key and runs the dashboard.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v2@sha256:fbca5ef3e526141a71af1132e8b5832fd1619f0d19beae9b7f9aedeb8c31ffca
       mount: /
       size: 12GiB
     network:
@@ -52,7 +52,7 @@ playground:
       default: true
       welcome: This is veilid-02.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v2@sha256:fbca5ef3e526141a71af1132e8b5832fd1619f0d19beae9b7f9aedeb8c31ffca
       mount: /
       size: 12GiB
     network:
@@ -68,7 +68,7 @@ playground:
       default: true
       welcome: This is veilid-03.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v2@sha256:fbca5ef3e526141a71af1132e8b5832fd1619f0d19beae9b7f9aedeb8c31ffca
       mount: /
       size: 12GiB
     network:
@@ -84,7 +84,7 @@ playground:
       default: true
       welcome: This is veilid-04.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v2@sha256:fbca5ef3e526141a71af1132e8b5832fd1619f0d19beae9b7f9aedeb8c31ffca
       mount: /
       size: 12GiB
     network:
@@ -100,7 +100,7 @@ playground:
       default: true
       welcome: This is veilid-05.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v2@sha256:fbca5ef3e526141a71af1132e8b5832fd1619f0d19beae9b7f9aedeb8c31ffca
       mount: /
       size: 12GiB
     network:

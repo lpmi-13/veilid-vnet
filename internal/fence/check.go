@@ -253,15 +253,24 @@ func runLayer1(vnetBin string) ([]Result, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
 	cg := "/sys/fs/cgroup/system.slice/" + unit + ".service"
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		if _, err := os.Stat(cg); err == nil {
 			break
 		}
+		// systemd-run fails at once when it can't start the unit. For example, its --wait
+		// needs D-Bus, which early boot doesn't have yet.
+		select {
+		case werr := <-done:
+			return nil, fmt.Errorf("the probe unit didn't start: %v: %s", werr, strings.TrimSpace(errb.String()))
+		default:
+		}
 		if time.Now().After(deadline) {
 			_ = os.WriteFile(gate, nil, 0o644) // let the probe finish
-			_ = cmd.Wait()
+			<-done
 			return nil, fmt.Errorf("the probe unit's cgroup %s never appeared", cg)
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -271,7 +280,7 @@ func runLayer1(vnetBin string) ([]Result, error) {
 		defer exec.Command("nft", "delete", "rule", "inet", "vnet_egress", egressChain, "handle", handle).Run()
 	}
 	_ = os.WriteFile(gate, nil, 0o644)
-	werr := cmd.Wait()
+	werr := <-done
 	if err != nil {
 		return nil, fmt.Errorf("couldn't lift the egress policy for the probe alone: %v", err)
 	}

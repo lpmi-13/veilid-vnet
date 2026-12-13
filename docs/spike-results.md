@@ -3,14 +3,14 @@
 These are the results of the plan's open spikes (P1 to P6), and what else the build found.
 Everything except P2 ran on a stock five-VM flexbox playground on 2026-12-12 and
 2026-12-13, with the same units, fences and network key as the image. P2 ran on the published
-playground with the `v1` image.
+playground with the `v1` and `v2` images.
 
 ## P1 to P6
 
 | # | Question | Result |
 | --- | --- | --- |
 | P1 | Does `veilid.lua` decode a real capture? | **Passed.** On a 1,915-frame capture from `veilid-03`, the output matches `dissector/testdata/golden.tsv`. The counts match Go's own decoder (`internal/wire`): 757 UDP envelopes, 405 continuation fragments, 708 TCP envelopes and 45 QUIC frames. All 1,465 envelopes name both ends. `dissector/test.sh` runs these checks, and the image build runs it too. |
-| P2 | Cold start with the image, to `network_ready` | **Passed.** On the first start of the `v1` image, `network_ready` passed at most 64 s after `labctl playground start`. The platform took 46 s to boot the VMs. On `veilid-01`, `veilid-server` started 3 s after the kernel, and all five nodes were ready with four peers within 15 s after that. |
+| P2 | Cold start with the image, to `network_ready` | **Passed.** On the first start of the `v1` image, `network_ready` passed at most 64 s after `labctl playground start`. The platform took 46 s to boot the VMs. On the first start of `v2`, it passed 26.9 s after the start: the kernels started after 19.0 s, `network_ready` passed 7.2 s after that, and `labctl` noticed 0.7 s later. On a second start, the kernels started 1.4 s after the start, because the host had the image already. That start hit the D-Bus problem described under "Startup time". |
 | P3 | A Grafana Node Graph from VictoriaMetrics series, with no plugin | **Passed.** The Network dashboard shows five nodes and ten edges, each with kB/s and latency. The recipe is below. |
 | P4 | WS on port 5150 | **Passed.** Envelopes inside WebSocket frames are named (4 of 4 in `ws-veilid-03.pcap`). WS pings over IPv4 reused an existing flow, so no upgrade appeared. WS pings over IPv6 opened real WebSocket connections (`GET /ws`, then `101`). |
 | P5 | When a node stops, how long until the others notice and recover? | **Measured.** The others counted it out after 20 to 70 s and lost readiness after 90 to 120 s (`NeedsBootstrap`). Once it started again, all five were ready within 8 to 13 s. Details are in `docs/tour.md`, section 8. |
@@ -136,6 +136,13 @@ five-VM playground with this tree installed, and the times below are from kernel
 - **Grafana's first start ran 832 database migrations** on `veilid-01`'s one vCPU, from 5 to
   9 s after boot. The image now holds Grafana's data directory after a first start, so it
   serves its first page 8 s after boot. The migrations ran at build time.
+- **The fence check's layer-1 probe needs D-Bus.** It runs under `systemd-run --wait`, which
+  talks to systemd over D-Bus and fails at once without it. The init task starts 1.0 s after
+  the kernel, and D-Bus between 1.5 and 1.9 s. On one `v2` start, the first check ran in that
+  gap. The check then waited 15 s for a probe unit that never started, and `network_ready`
+  came 21 s after the kernel. `vnet ready --wait` now waits for `dbus.service`, and the check
+  stops waiting as soon as `systemd-run` fails. With an early test unit in place of the init
+  task, `network_ready` then came at 8.1 s.
 - The platform adds its own share before the kernel starts. A stock five-VM playground booted
   its VMs 2.5 s after `labctl playground start`. A playground with a custom image is slower
   while the hosts fetch the image: the first `v1` start took 46 s. The `v2` image is about
