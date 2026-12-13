@@ -3,7 +3,7 @@
 # below, and creates or updates the playground. Until the first publish, the name has no
 # registered suffix and the image reference is a placeholder.
 kind: playground
-name: veilid-vnet
+name: veilid-vnet-2f8d8dcd
 base: flexbox
 title: Veilid Virtual Network
 description: |
@@ -36,7 +36,7 @@ playground:
       default: true
       welcome: This is veilid-01, the bootstrap node. It also serves the network key and runs the dashboard.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
       mount: /
       size: 12GiB
     network:
@@ -52,7 +52,7 @@ playground:
       default: true
       welcome: This is veilid-02.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
       mount: /
       size: 12GiB
     network:
@@ -68,7 +68,7 @@ playground:
       default: true
       welcome: This is veilid-03.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
       mount: /
       size: 12GiB
     network:
@@ -84,7 +84,7 @@ playground:
       default: true
       welcome: This is veilid-04.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
       mount: /
       size: 12GiB
     network:
@@ -100,7 +100,7 @@ playground:
       default: true
       welcome: This is veilid-05.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v1@sha256:e83447ae7aea7c66e0ac672a6f0d8ebfada1e906f7a8e9dfbee9cf53813b4d46
       mount: /
       size: 12GiB
     network:
@@ -143,7 +143,7 @@ playground:
       init: true
       user: root
       timeout_seconds: 300
-      run: vnet ready
+      run: vnet ready --wait 290s
   accessControl:
     canList:
     - owner

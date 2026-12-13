@@ -1,9 +1,13 @@
-# Plan §4.2 step 2, on veilid-01: the session's network key, made the first time the VM
-# boots and kept for its life, so a reboot never changes it under the other nodes.
+# Plan §4.2 steps 2 and 3, on veilid-01: the session's network key and the node's keypair,
+# made the first time the VM boots and kept for its life, so a reboot never changes them
+# under the other nodes. Neither needs the network, so this runs beside the egress policy.
 [Unit]
-Description=vnet: make the network key
+Description=vnet: make the network key and the node keypair
 ConditionHost=veilid-01
+DefaultDependencies=no
 After=local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Service]
 Type=oneshot

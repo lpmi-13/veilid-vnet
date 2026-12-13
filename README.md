@@ -27,7 +27,7 @@ found.
 | `cmd/vnet-exporter` | Prometheus metrics and `/state` JSON for each node |
 | `internal/` | Veilid's client API, config rendering, names, flows, fence checks, packet decoding |
 | `dissector/` | `veilid.lua`, with golden tests (`dissector/test.sh`, run as a non-root user) |
-| `playground/` | `Dockerfile`, `manifest.yaml`, `publish.sh`, systemd units, nftables rules, Grafana and VictoriaMetrics config |
+| `playground/` | `Dockerfile`, `veilid.Dockerfile`, `manifest.yaml`, `publish.sh`, systemd units, nftables rules, Grafana and VictoriaMetrics config |
 | `scripts/` | A stock five-VM playground and a script that installs this tree on it, for testing without an image |
 | `docs/` | The tour and the spike results |
 
@@ -44,7 +44,8 @@ dissector/test.sh
 ```
 
 To try a change on real VMs without building the image, start the stock playground and
-install this tree on it. Build `veilid-server` and `veilid-cli` at the pinned commit first.
+install this tree on it. Take `veilid-server` and `veilid-cli` from the `veilid-bin` image
+(see Publish), or build them at the pinned commit.
 
 ```bash
 labctl playground start flexbox -f scripts/five-vm-stock.yaml --quiet --skip-wait-init
@@ -63,6 +64,13 @@ The script builds the image, pushes a new `vN` tag to `ghcr.io/lpmi-13/veilid-vn
 and pins that tag by digest in `playground/manifest.yaml`. The first run creates the
 playground and records its registered name. Later runs update it. The image build runs the Go
 tests and the dissector test.
+
+Veilid's pinned commit is unreleased, so no packaged binaries exist for it, and the binaries
+are compiled from source. That takes about 14 minutes, so it happens once per commit, in
+`playground/veilid.Dockerfile`, which makes `ghcr.io/lpmi-13/veilid-bin:<commit>`. The script
+builds and pushes that image only when the registry doesn't have it yet. The rootfs build
+copies the binaries from it and compiles no Rust. A publish that changes only vnet takes
+about 11 s to build and uploads about 20 MB.
 
 A new ghcr package starts private. The script checks the image anonymously, and if that
 fails it prints the package settings URL. Make the package public there, then run the script

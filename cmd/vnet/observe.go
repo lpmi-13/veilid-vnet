@@ -253,9 +253,10 @@ func cmdID(args []string) error {
 }
 
 func cmdReady(args []string) error {
-	fs := flags("ready", "[--peers 4] [--no-fence]")
+	fs := flags("ready", "[--peers 4] [--no-fence] [--wait 0]")
 	want := fs.Int("peers", netplan.Count-1, "live peers needed")
 	noFence := fs.Bool("no-fence", false, "skip the fence check")
+	wait := fs.Duration("wait", 0, "keep checking for this long, until ready (0: check once)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -263,38 +264,104 @@ func cmdReady(args []string) error {
 	if err != nil {
 		return err
 	}
-	c, err := dialNode()
-	if err != nil {
-		fmt.Printf("not ready: %v\n", err)
-		return exitCode(1)
+	deadline := time.Now().Add(*wait)
+
+	// The fence check takes about 4 s, most of it blocked probes waiting out their
+	// timeouts. With --wait it starts as soon as the fence is in place and runs while the
+	// node attaches, so it isn't added to the time the network takes to be ready. Every
+	// exit below waits for it: its layer-1 probe holds a temporary nftables rule that only
+	// the finished check removes.
+	var fenceDone chan fence.Report
+	if !*noFence && *wait > 0 {
+		fenceDone = make(chan fence.Report, 1)
+		go func() { fenceDone <- fenceOnceSetUp(self, deadline) }()
 	}
-	m, s, err := names.Refresh(self, c)
-	c.Close()
-	if err != nil {
-		fmt.Printf("not ready: %v\n", err)
-		return exitCode(1)
+
+	var line string
+	for {
+		var ok bool
+		var why string
+		line, ok, why = nodeReady(self, *want)
+		if ok {
+			break
+		}
+		if *wait <= 0 || time.Now().After(deadline) {
+			if *wait > 0 {
+				fmt.Printf("not ready after %s: %s\n", *wait, why)
+				if fenceDone != nil {
+					<-fenceDone
+				}
+			} else {
+				fmt.Printf("not ready: %s\n", why)
+			}
+			return exitCode(1)
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
-	if ok, why := s.Ready(*want); !ok {
-		fmt.Printf("not ready: %s\n", why)
-		return exitCode(1)
-	}
-	var peers []string
-	for _, p := range s.Network.Peers {
-		peers = append(peers, peerName(m, p))
-	}
-	sort.Strings(peers)
-	fmt.Printf("%s is AttachedFull and publicly ready, with %d live peers (%s)\n",
-		self.Name, s.Attachment.LivePeerCount, strings.Join(peers, ", "))
+	fmt.Println(line)
 	if *noFence {
 		return nil
 	}
-	r := fence.Run(self, selfExe())
+	var r fence.Report
+	if fenceDone != nil {
+		r = <-fenceDone
+	} else {
+		r = fence.Run(self, selfExe())
+	}
 	r.Print(os.Stdout)
 	if !r.OK() {
 		return exitCode(1)
 	}
 	fmt.Println("network ready")
 	return nil
+}
+
+// nodeReady asks this VM's node whether it is ready with want live peers. It returns the
+// line to print when it is, and the reason when it isn't.
+func nodeReady(self netplan.Node, want int) (line string, ok bool, why string) {
+	if _, err := os.Stat(veilidapi.DefaultSocket); err != nil {
+		return "", false, fmt.Sprintf("no socket at %s (systemctl status veilid)", veilidapi.DefaultSocket)
+	}
+	c, err := veilidapi.Dial(veilidapi.DefaultSocket, 5*time.Second)
+	if err != nil {
+		return "", false, err.Error()
+	}
+	m, s, err := names.Refresh(self, c)
+	c.Close()
+	if err != nil {
+		return "", false, err.Error()
+	}
+	if ok, why := s.Ready(want); !ok {
+		return "", false, why
+	}
+	var peers []string
+	for _, p := range s.Network.Peers {
+		peers = append(peers, peerName(m, p))
+	}
+	sort.Strings(peers)
+	return fmt.Sprintf("%s is AttachedFull and publicly ready, with %d live peers (%s)",
+		self.Name, s.Attachment.LivePeerCount, strings.Join(peers, ", ")), true, ""
+}
+
+// fenceOnceSetUp waits until this VM's fence is in place (vnet-net.service has loaded the
+// egress policy and the sim addresses, and the node's config is rendered), then runs the
+// fence check. A failed check is run again until the deadline, unless a probe that must be
+// blocked got through: that is a leak, and it fails at once.
+func fenceOnceSetUp(self netplan.Node, deadline time.Time) fence.Report {
+	for time.Now().Before(deadline) {
+		_, err := os.Stat(config.ConfigFile)
+		if err == nil && exec.Command("systemctl", "is-active", "--quiet", "vnet-net.service").Run() == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	for {
+		r := fence.Run(self, selfExe())
+		if r.OK() || r.Leaked() || time.Now().After(deadline) {
+			return r
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 func cmdFenceCheck(args []string) error {

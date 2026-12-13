@@ -45,4 +45,4 @@ playground:
       init: true
       user: root
       timeout_seconds: 300
-      run: vnet ready
+      run: vnet ready --wait 290s

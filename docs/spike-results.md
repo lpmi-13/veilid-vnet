@@ -1,15 +1,16 @@
 # Spike results
 
 These are the results of the plan's open spikes (P1 to P6), and what else the build found.
-Everything ran on a stock five-VM flexbox playground on 2026-12-12 and 2026-12-13, with
-the same units, fences and network key as the image.
+Everything except P2 ran on a stock five-VM flexbox playground on 2026-12-12 and
+2026-12-13, with the same units, fences and network key as the image. P2 ran on the published
+playground with the `v1` image.
 
 ## P1 to P6
 
 | # | Question | Result |
 | --- | --- | --- |
 | P1 | Does `veilid.lua` decode a real capture? | **Passed.** On a 1,915-frame capture from `veilid-03`, the output matches `dissector/testdata/golden.tsv`. The counts match Go's own decoder (`internal/wire`): 757 UDP envelopes, 405 continuation fragments, 708 TCP envelopes and 45 QUIC frames. All 1,465 envelopes name both ends. `dissector/test.sh` runs these checks, and the image build runs it too. |
-| P2 | Cold start with the image, to `network_ready` | **Not measured yet.** It needs the published image. In S14, five nodes were ready about 85 s after they started. |
+| P2 | Cold start with the image, to `network_ready` | **Passed.** On the first start of the `v1` image, `network_ready` passed at most 64 s after `labctl playground start`. The platform took 46 s to boot the VMs. On `veilid-01`, `veilid-server` started 3 s after the kernel, and all five nodes were ready with four peers within 15 s after that. |
 | P3 | A Grafana Node Graph from VictoriaMetrics series, with no plugin | **Passed.** The Network dashboard shows five nodes and ten edges, each with kB/s and latency. The recipe is below. |
 | P4 | WS on port 5150 | **Passed.** Envelopes inside WebSocket frames are named (4 of 4 in `ws-veilid-03.pcap`). WS pings over IPv4 reused an existing flow, so no upgrade appeared. WS pings over IPv6 opened real WebSocket connections (`GET /ws`, then `101`). |
 | P5 | When a node stops, how long until the others notice and recover? | **Measured.** The others counted it out after 20 to 70 s and lost readiness after 90 to 120 s (`NeedsBootstrap`). Once it started again, all five were ready within 8 to 13 s. Details are in `docs/tour.md`, section 8. |
@@ -105,6 +106,41 @@ mappings. The Node dashboard uses the fixed colour mode with mappings.
   receipts, private-route traffic and packet headers. Per pair, the kernel's counters read 1.2
   to 2.5 times higher. Node-wide `bps_up` counts whole envelopes and follows the kernel. The
   Flows dashboard shows both side by side.
+
+## Startup time
+
+The `v1` image reached `network_ready` 17.5 s after the kernel started on `veilid-01`. These
+changes brought that down to 7.9 s. All five VMs were rebooted at the same moment on a stock
+five-VM playground with this tree installed, and the times below are from kernel start.
+
+| Step | `v1` | Now | What changed |
+| --- | --- | --- | --- |
+| Egress policy loaded | 1.8 s | 1.6 s | The nftables modules load earlier, from `/etc/modules-load.d/vnet.conf`. |
+| `veilid-01`'s node starts | 3.4 s | 2.5 s | The early vnet units don't wait for `basic.target`. Grafana starts after the node, so it no longer slows the ceremony. |
+| Nodes 2 to 5 start | 4.0 s | 3.8 s | `vnet getkey` retries every 200 ms, then waits until `veilid-01` answers a bootstrap request. |
+| All five nodes ready | 8.6 s | 7.7 s | |
+| `network_ready` | 17.5 s | 7.9 s | The fence check (4 s) runs while the nodes attach. Its two layers run in parallel. |
+
+- **A node that asks for bootstrap too early loses 5 s.** `veilid-01` answers direct
+  bootstrap requests only after its first tick, 1 s after it attaches. Until then it drops
+  them without an answer, and the asking node waits out `rpc.timeout_ms` (5 s) before it asks
+  again. With all five VMs booting together, nodes 2 to 5 asked too early and the network was
+  ready at 12.7 s. `vnet getkey --wait-bootstrap` sends the same request (28 bytes over UDP)
+  every 100 ms and starts the node at the first answer. It waits only once per boot, and at
+  most 20 s.
+- **The rest is Veilid's 1 s tick.** After attach, a node needs one tick each for the
+  bootstrap, its published peer info, and its tested nodes and safety routes. So nodes 2 to 5
+  are ready 3 s after they attach, and `veilid-01` sees that on its next tick. From
+  `veilid-01`'s attach to all five ready takes 5 s, and stock `veilid-server` can't go
+  faster.
+- **Grafana's first start ran 832 database migrations** on `veilid-01`'s one vCPU, from 5 to
+  9 s after boot. The image now holds Grafana's data directory after a first start, so it
+  serves its first page 8 s after boot. The migrations ran at build time.
+- The platform adds its own share before the kernel starts. A stock five-VM playground booted
+  its VMs 2.5 s after `labctl playground start`. A playground with a custom image is slower
+  while the hosts fetch the image: the first `v1` start took 46 s. The `v2` image is about
+  910 MB compressed (`v1`: 1,345 MB). Its own layers are 253 MB (`v1`: 689 MB), and a
+  publish that changes only vnet uploads about 20 MB.
 
 ## Isolation
 

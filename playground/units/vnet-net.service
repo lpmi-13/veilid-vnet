@@ -1,9 +1,14 @@
 # Plan §4.2 step 1: the sim addresses, the IPv6 default route Veilid needs, the flow
-# counters, and the egress policy again (it is idempotent).
+# counters, and the egress policy again (it is idempotent). The kernel configures eth0 (ip=
+# on its command line) and nothing manages it later, so this runs as soon as the egress
+# policy is loaded, without waiting for the rest of early boot (basic.target, 0.5 s later).
 [Unit]
 Description=vnet: sim addresses and flow counters
+DefaultDependencies=no
 Wants=vnet-egress.service
-After=vnet-egress.service network.target
+After=vnet-egress.service local-fs.target network.target
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Service]
 Type=oneshot

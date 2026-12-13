@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # Install vnet into a root filesystem from a staging directory laid out like this one:
-#   bin/{vnet,veilid-server,veilid-cli}  units/  nftables/  files/  share/
-# and, optionally (milestone 3), bin/vnet-exporter, bin/victoria-metrics-prod and opt/grafana/.
-# The Dockerfile runs it at build time; scripts/stage-playground.sh runs it on a stock VM.
+#   bin/vnet  units/  nftables/  files/  share/
+# and, optionally, bin/vnet-exporter, bin/{veilid-server,veilid-cli}, bin/victoria-metrics-prod,
+# opt/grafana/ and var/lib/grafana/ (a Grafana data directory made by a first start).
+# The Dockerfile puts Veilid, VictoriaMetrics and Grafana in place in their own layers first,
+# so their parts are optional here: whatever is staged is installed, and whatever is in place
+# is set up. scripts/stage-playground.sh stages everything on a stock VM.
 # usage: install.sh <staging-dir>
 set -euo pipefail
 src=${1:?staging dir}
 
 install -D -m 755 "$src/bin/vnet" /usr/local/bin/vnet
-install -D -m 755 "$src/bin/veilid-server" /usr/local/bin/veilid-server
-install -D -m 755 "$src/bin/veilid-cli" /usr/local/lib/vnet/veilid-cli
+if [ -f "$src/bin/veilid-server" ]; then
+  install -D -m 755 "$src/bin/veilid-server" /usr/local/bin/veilid-server
+  install -D -m 755 "$src/bin/veilid-cli" /usr/local/lib/vnet/veilid-cli
+fi
+[ -x /usr/local/bin/veilid-server ] && [ -x /usr/local/lib/vnet/veilid-cli ] ||
+  { echo "veilid-server and veilid-cli are neither staged nor installed" >&2; exit 1; }
 install -D -m 755 "$src/files/veilid-cli" /usr/local/bin/veilid-cli
 if [ -f "$src/bin/vnet-exporter" ]; then
   install -D -m 755 "$src/bin/vnet-exporter" /usr/local/bin/vnet-exporter
@@ -17,6 +24,8 @@ fi
 
 if [ -f "$src/bin/victoria-metrics-prod" ]; then
   install -D -m 755 "$src/bin/victoria-metrics-prod" /usr/local/bin/victoria-metrics
+fi
+if [ -x /usr/local/bin/victoria-metrics ]; then
   install -d -m 700 /var/lib/victoria-metrics
 fi
 if [ -d "$src/opt/grafana" ]; then
@@ -24,9 +33,15 @@ if [ -d "$src/opt/grafana" ]; then
   cp -a "$src/opt/grafana" /opt/grafana
   chown -R root:root /opt/grafana
   chmod -R go-w /opt/grafana
+fi
+if [ -x /opt/grafana/bin/grafana ]; then
   id grafana >/dev/null 2>&1 ||
     useradd --system --home-dir /var/lib/grafana --no-create-home --shell /usr/sbin/nologin grafana
   install -d -o grafana -g grafana -m 750 /var/lib/grafana /var/lib/grafana/plugins /var/log/grafana
+  if [ -d "$src/var/lib/grafana" ]; then
+    cp -a "$src/var/lib/grafana/." /var/lib/grafana/
+    chown -R grafana:grafana /var/lib/grafana
+  fi
 fi
 
 install -d -m 755 /usr/share/vnet/nftables /etc/vnet
@@ -40,6 +55,7 @@ if [ -d /usr/share/vnet/grafana ]; then
   install -d -m 755 /usr/share/vnet/grafana/provisioning/plugins /usr/share/vnet/grafana/provisioning/alerting
 fi
 install -D -m 644 "$src/files/veilid-client.conf" /root/.config/veilid/veilid-client.conf
+install -D -m 644 "$src/files/modules-load.conf" /etc/modules-load.d/vnet.conf
 
 if ! grep -q '^precedence ::ffff:0:0/96' /etc/gai.conf 2>/dev/null; then
   cat "$src/files/gai.conf.append" >> /etc/gai.conf

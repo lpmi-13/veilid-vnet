@@ -7,6 +7,11 @@
 # and the registry, or v1 if there is none. The first run creates the playground, and records
 # the name the platform registers (with its suffix) in the manifest. Later runs update it.
 #
+# veilid-server and veilid-cli come from their own image, ghcr.io/lpmi-13/veilid-bin:<commit>
+# (playground/veilid.Dockerfile). The script builds and pushes it only when the registry
+# doesn't have that commit yet, which takes about 14 minutes. That package can stay private:
+# only this build reads it.
+#
 # usage: playground/publish.sh
 set -euo pipefail
 
@@ -39,7 +44,18 @@ echo "publishing $image:$tag"
 
 # Files keep their modes in the image: nothing in it should be writable by group or others.
 chmod -R go-w cmd internal dissector docs playground go.mod
+
+commit="$(sed -nE 's/^ARG VEILID_COMMIT=([0-9a-f]{40})$/\1/p' playground/veilid.Dockerfile)"
+[[ -n $commit ]] || { echo "no VEILID_COMMIT in playground/veilid.Dockerfile" >&2; exit 1; }
+veilid="ghcr.io/lpmi-13/veilid-bin:${commit:0:12}"
+if ! docker buildx imagetools inspect "$veilid" >/dev/null 2>&1; then
+  echo "building $veilid (Veilid at $commit), once for this commit"
+  docker buildx build --platform linux/amd64 -f playground/veilid.Dockerfile -t "$veilid" --push .
+fi
+veilid_digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$veilid")"
+
 docker buildx build --platform linux/amd64 -f playground/Dockerfile \
+  --build-arg "VEILID_IMAGE=$veilid@$veilid_digest" \
   --build-arg "VNET_VERSION=$tag" -t "$image:$tag" --push .
 
 # The platform pulls anonymously, and a new ghcr package starts out private. Reading the digest

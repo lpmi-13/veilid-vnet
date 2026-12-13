@@ -51,6 +51,19 @@ func (r Report) OK() bool {
 	return true
 }
 
+// Leaked reports whether a probe that must be blocked got through on either layer. Other
+// failures can be early-boot timing (a sim peer not up yet), but this one never is.
+func (r Report) Leaked() bool {
+	for _, rs := range [][]Result{r.Layer1, r.Layer2} {
+		for _, x := range rs {
+			if x.Reached && !x.MustReach {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Print writes the report for a person.
 func (r Report) Print(w io.Writer) {
 	fmt.Fprintf(w, "fence-check on %s\n", r.Node.Name)
@@ -93,12 +106,19 @@ func (r Report) Print(w io.Writer) {
 }
 
 // Run performs the whole check. vnetBin is this program, which the layer-1 probe re-runs
-// inside a transient unit.
+// inside a transient unit. The two layers run at the same time: the layer-1 exemption
+// matches only the transient unit's cgroup, so it never reaches the layer-2 probes. A
+// blocked probe waits out its timeout, so this halves the check (8 s to 4 s).
 func Run(self netplan.Node, vnetBin string) Report {
 	r := Report{Node: self}
-	r.Layer2 = RunProbes(Probes(self))
 	var err error
-	r.Layer1, err = runLayer1(vnetBin)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.Layer1, err = runLayer1(vnetBin)
+	}()
+	r.Layer2 = RunProbes(Probes(self))
+	<-done
 	if err != nil {
 		r.Checks = append(r.Checks, Check{Name: "layer-1 probe ran", Detail: err.Error()})
 	}

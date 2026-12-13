@@ -1,11 +1,14 @@
-# Plan §4.2 step 3, on veilid-01: its node keypair (first boot), then the unsigned 0.6.0
-# bootstrap ceremony (every boot). The dump starts a full node for a moment, so this unit
+# Plan §4.2 step 3, on veilid-01: the unsigned 0.6.0 bootstrap ceremony, at every boot, with
+# the keypair vnet-netkey.service made. The dump starts a full node for a moment, so this unit
 # carries the node's IP filter, which also covers its child processes.
 [Unit]
 Description=vnet: bootstrap ceremony on veilid-01
 ConditionHost=veilid-01
+DefaultDependencies=no
 Requires=vnet-net.service vnet-netkey.service
-After=vnet-net.service vnet-netkey.service
+After=vnet-net.service vnet-netkey.service local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Service]
 Type=oneshot

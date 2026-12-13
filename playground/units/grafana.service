@@ -2,13 +2,19 @@
 [Unit]
 Description=Grafana (vnet)
 ConditionHost=veilid-01
-After=network.target victoriametrics.service
+# After the node has started: Grafana reads a 350 MB binary, which slows the ceremony down by
+# 0.3 s when they share the disk. The node then mostly waits for its peers, so Grafana's start
+# overlaps that wait, and it still answers before the network is ready.
+After=network.target victoriametrics.service veilid.service
 
 [Service]
 User=grafana
 Group=grafana
 WorkingDirectory=/opt/grafana
 ExecStart=/opt/grafana/bin/grafana server --homepath=/opt/grafana --config=/usr/share/vnet/grafana/grafana.ini
+# veilid-01 has one vCPU, and the node and the readiness check get it first.
+Nice=10
+CPUWeight=20
 Restart=always
 RestartSec=3
 

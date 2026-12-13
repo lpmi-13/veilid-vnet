@@ -4,8 +4,10 @@
 # Nothing is published. Used for milestone testing on stock ubuntu-26-04 drives.
 #
 # usage: VEILID_BIN_DIR=<dir with veilid-server and veilid-cli> scripts/stage-playground.sh <play-id> [machine...]
-# Set EXTRA_TGZ to a tarball holding bin/victoria-metrics-prod and opt/grafana (trimmed with
-# playground/trim-grafana.sh) to install the dashboard on veilid-01 as well.
+# Set EXTRA_TGZ to a tarball holding bin/victoria-metrics-prod, opt/grafana (trimmed with
+# playground/trim-grafana.sh) and, optionally, var/lib/grafana (the image's prebuilt Grafana
+# data) to install the dashboard on veilid-01 as well. The simplest source for all of these
+# is a locally built image: docker cp them out of it.
 set -euo pipefail
 play=${1:?play id}; shift
 machines=("$@")

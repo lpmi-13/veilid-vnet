@@ -29,10 +29,10 @@ var commands = []command{
 	{"fence-check", "prove the isolation layers: nothing here reaches the Internet", cmdFenceCheck, false},
 	{"config", "render veilid-server's config for this VM (veilid.service runs it)", cmdConfig, false},
 	{"net", "load the egress policy, sim addresses and flow counters (vnet-net.service)", cmdNet, false},
-	{"netkey", "make the session's network key on veilid-01 (vnet-netkey.service)", cmdNetKey, false},
+	{"netkey", "make the session's network key and veilid-01's keypair (vnet-netkey.service)", cmdNetKey, false},
 	{"keyserve", "serve the network key on the playground network (vnet-keyserve.service)", cmdKeyServe, false},
 	{"getkey", "fetch the network key from veilid-01 (vnet-getkey.service)", cmdGetKey, false},
-	{"ceremony", "make veilid-01's keys and its unsigned bootstrap payload (vnet-ceremony.service)", cmdCeremony, false},
+	{"ceremony", "make veilid-01's unsigned bootstrap payload (vnet-ceremony.service)", cmdCeremony, false},
 	{"version", "print vnet's version", cmdVersion, false},
 }
 
