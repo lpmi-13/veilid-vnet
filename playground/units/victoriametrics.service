@@ -1,0 +1,18 @@
+# Plan §4.4.3, on veilid-01: stores what the five exporters serve.
+[Unit]
+Description=VictoriaMetrics (vnet)
+ConditionHost=veilid-01
+After=network.target vnet-net.service
+
+[Service]
+ExecStart=/usr/local/bin/victoria-metrics -httpListenAddr=127.0.0.1:8428 \
+  -storageDataPath=/var/lib/victoria-metrics -retentionPeriod=2d \
+  -promscrape.config=/usr/share/vnet/victoriametrics/scrape.yml \
+  -search.latencyOffset=5s -memory.allowedPercent=20
+Restart=always
+RestartSec=3
+IPAddressDeny=any
+IPAddressAllow=127.0.0.0/8 ::1/128 172.16.0.0/24
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# Plan §4.2 step 2, on veilid-01: serve the network key on the playground network only.
+[Unit]
+Description=vnet: serve the network key to the other VMs
+ConditionHost=veilid-01
+Requires=vnet-netkey.service
+After=vnet-netkey.service vnet-net.service network.target
+
+[Service]
+ExecStart=/usr/local/bin/vnet keyserve
+Restart=always
+RestartSec=2
+IPAddressDeny=any
+IPAddressAllow=172.16.0.0/24
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+# Plan §4.2 step 1: the sim addresses, the IPv6 default route Veilid needs, the flow
+# counters, and the egress policy again (it is idempotent).
+[Unit]
+Description=vnet: sim addresses and flow counters
+Wants=vnet-egress.service
+After=vnet-egress.service network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/vnet net
+
+[Install]
+WantedBy=multi-user.target

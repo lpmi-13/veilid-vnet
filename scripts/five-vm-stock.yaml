@@ -1,0 +1,48 @@
+# Milestone 1 test bench: the image's five-machine shape on stock ubuntu-26-04 drives, at
+# free-tier size. scripts/stage-playground.sh copies vnet in with labctl cp and reboots.
+# Start with: labctl playground start flexbox -f scripts/five-vm-stock.yaml --quiet --skip-wait-init
+kind: playground
+playground:
+  networks:
+    - name: local
+      subnet: 172.16.0.0/24
+  machines:
+    - name: veilid-01
+      users: [ { name: root, default: true } ]
+      drives: [ { source: ubuntu-26-04, mount: /, size: 20GiB } ]
+      network: { interfaces: [ { address: 172.16.0.2/24, network: local } ] }
+      resources: { cpuCount: 1, ramSize: 512MiB }
+    - name: veilid-02
+      users: [ { name: root, default: true } ]
+      drives: [ { source: ubuntu-26-04, mount: /, size: 20GiB } ]
+      network: { interfaces: [ { address: 172.16.0.3/24, network: local } ] }
+      resources: { cpuCount: 1, ramSize: 512MiB }
+    - name: veilid-03
+      users: [ { name: root, default: true } ]
+      drives: [ { source: ubuntu-26-04, mount: /, size: 20GiB } ]
+      network: { interfaces: [ { address: 172.16.0.4/24, network: local } ] }
+      resources: { cpuCount: 1, ramSize: 512MiB }
+    - name: veilid-04
+      users: [ { name: root, default: true } ]
+      drives: [ { source: ubuntu-26-04, mount: /, size: 20GiB } ]
+      network: { interfaces: [ { address: 172.16.0.5/24, network: local } ] }
+      resources: { cpuCount: 1, ramSize: 512MiB }
+    - name: veilid-05
+      users: [ { name: root, default: true } ]
+      drives: [ { source: ubuntu-26-04, mount: /, size: 20GiB } ]
+      network: { interfaces: [ { address: 172.16.0.6/24, network: local } ] }
+      resources: { cpuCount: 1, ramSize: 512MiB }
+  tabs:
+    - { id: term-01, kind: terminal, name: veilid-01, machine: veilid-01 }
+    - { id: term-02, kind: terminal, name: veilid-02, machine: veilid-02 }
+    - { id: term-03, kind: terminal, name: veilid-03, machine: veilid-03 }
+    - { id: term-04, kind: terminal, name: veilid-04, machine: veilid-04 }
+    - { id: term-05, kind: terminal, name: veilid-05, machine: veilid-05 }
+  initTasks:
+    network_ready:
+      name: network_ready
+      machine: veilid-01
+      init: true
+      user: root
+      timeout_seconds: 300
+      run: vnet ready

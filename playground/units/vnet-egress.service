@@ -1,0 +1,16 @@
+# Layer 2 of the isolation (plan §4.6), loaded before any network comes up.
+[Unit]
+Description=vnet: VM-wide egress policy
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+After=local-fs.target systemd-sysusers.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/vnet net --egress
+
+[Install]
+WantedBy=sysinit.target

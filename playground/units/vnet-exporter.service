@@ -1,0 +1,15 @@
+# Plan §4.4.3: reads this VM's node over IPC (a Unix socket, which the node's IP filter
+# doesn't cover) and the kernel flow counters, and serves metrics on the platform address.
+# It repeats vnet fence-check every 5 minutes, so it has no IP filter of its own: the
+# check's layer-2 probes must meet only the VM-wide policy.
+[Unit]
+Description=vnet: metrics exporter
+After=veilid.service vnet-net.service network.target
+
+[Service]
+ExecStart=/usr/local/bin/vnet-exporter
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

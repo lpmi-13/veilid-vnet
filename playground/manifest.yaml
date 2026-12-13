@@ -1,0 +1,153 @@
+# The veilid-vnet playground: five VMs, one stock veilid-server each, on a private network
+# that nothing outside can join. playground/publish.sh builds the image, pins it by digest
+# below, and creates or updates the playground. Until the first publish, the name has no
+# registered suffix and the image reference is a placeholder.
+kind: playground
+name: veilid-vnet
+base: flexbox
+title: Veilid Virtual Network
+description: |
+  Five VMs, each running a stock Veilid node, on a private network that nothing outside can
+  join. Watch the nodes find each other, then watch their traffic by peer, by protocol and by
+  message.
+categories:
+- linux
+- networking
+markdown: |
+  Five VMs, `veilid-01` to `veilid-05`, each run a stock `veilid-server` 0.6.0-pre. At boot,
+  `veilid-01` makes a fresh network key and an unsigned bootstrap record, the other four fetch
+  the key, and the five nodes form a network of their own. Nothing on these VMs can reach the
+  Internet, and the real Veilid network can't reach them.
+
+  - `vnet status` shows this node's peers, and `vnet status --all` shows all five.
+  - `vnet watch` shows each Veilid message on this VM as it passes, with both ends named.
+  - `veilid-cli` opens the node's own console (`veilid-cli -e entries` for one command).
+  - The **Network** tab is Grafana, with Network, Flows and Node dashboards.
+
+  `/usr/share/vnet/tour.md` has short experiments, each saying where to look.
+playground:
+  networks:
+  - name: local
+    subnet: 172.16.0.0/24
+  machines:
+  - name: veilid-01
+    users:
+    - name: root
+      default: true
+      welcome: This is veilid-01, the bootstrap node. It also serves the network key and runs the dashboard.
+    drives:
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+      mount: /
+      size: 12GiB
+    network:
+      interfaces:
+      - address: 172.16.0.2/24
+        network: local
+    resources:
+      cpuCount: 1
+      ramSize: 1GiB
+  - name: veilid-02
+    users:
+    - name: root
+      default: true
+      welcome: This is veilid-02.
+    drives:
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+      mount: /
+      size: 12GiB
+    network:
+      interfaces:
+      - address: 172.16.0.3/24
+        network: local
+    resources:
+      cpuCount: 1
+      ramSize: 512MiB
+  - name: veilid-03
+    users:
+    - name: root
+      default: true
+      welcome: This is veilid-03.
+    drives:
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+      mount: /
+      size: 12GiB
+    network:
+      interfaces:
+      - address: 172.16.0.4/24
+        network: local
+    resources:
+      cpuCount: 1
+      ramSize: 512MiB
+  - name: veilid-04
+    users:
+    - name: root
+      default: true
+      welcome: This is veilid-04.
+    drives:
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+      mount: /
+      size: 12GiB
+    network:
+      interfaces:
+      - address: 172.16.0.5/24
+        network: local
+    resources:
+      cpuCount: 1
+      ramSize: 512MiB
+  - name: veilid-05
+    users:
+    - name: root
+      default: true
+      welcome: This is veilid-05.
+    drives:
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:unpublished
+      mount: /
+      size: 12GiB
+    network:
+      interfaces:
+      - address: 172.16.0.6/24
+        network: local
+    resources:
+      cpuCount: 1
+      ramSize: 512MiB
+  tabs:
+  - id: term-01
+    kind: terminal
+    name: veilid-01
+    machine: veilid-01
+  - id: term-02
+    kind: terminal
+    name: veilid-02
+    machine: veilid-02
+  - id: term-03
+    kind: terminal
+    name: veilid-03
+    machine: veilid-03
+  - id: term-04
+    kind: terminal
+    name: veilid-04
+    machine: veilid-04
+  - id: term-05
+    kind: terminal
+    name: veilid-05
+    machine: veilid-05
+  - id: network
+    kind: http-port
+    name: Network
+    machine: veilid-01
+    number: 3000
+  initTasks:
+    network_ready:
+      name: network_ready
+      machine: veilid-01
+      init: true
+      user: root
+      timeout_seconds: 300
+      run: vnet ready
+  accessControl:
+    canList:
+    - owner
+    canRead:
+    - owner
+    canStart:
+    - owner

@@ -1,0 +1,26 @@
+#!/usr/sbin/nft -f
+# Layer 2 of the isolation (plan §4.6): a VM-wide egress policy. Nothing on the VM opens a
+# new outbound connection except to the playground network, the five sim addresses and IPv6
+# link-local. Clock sync is the one exception: Veilid drops envelopes more than 10 s old.
+# Replies to inbound connections (terminals, labctl ssh, scrapes) still flow.
+#
+# To give one VM the Internet for a while: nft delete table inet vnet_egress
+# (until the next boot; layer 1 still fences the nodes). There is deliberately no toggle.
+
+# Re-running this file replaces the table in one transaction.
+table inet vnet_egress
+delete table inet vnet_egress
+
+table inet vnet_egress {
+  chain out {
+    type filter hook output priority 0; policy drop;
+    oif "lo" accept
+    ct state established,related accept
+    meta skuid "systemd-timesync" accept
+    ip daddr 172.16.0.0/24 accept
+    ip daddr 170.64.0.11-170.64.0.15 accept
+    ip6 daddr { 2a03:b0c0:0:100::1, 2a03:b0c0:0:200::1, 2a03:b0c0:0:300::1, 2a03:b0c0:0:400::1, 2a03:b0c0:0:500::1 } accept
+    ip6 daddr { fe80::/10, ff02::/16 } accept
+    counter limit rate 10/minute log prefix "vnet-drop " flags skuid
+  }
+}

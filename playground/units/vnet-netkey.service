@@ -1,0 +1,11 @@
+# Plan §4.2 step 2, on veilid-01: the session's network key, made the first time the VM
+# boots and kept for its life, so a reboot never changes it under the other nodes.
+[Unit]
+Description=vnet: make the network key
+ConditionHost=veilid-01
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/vnet netkey

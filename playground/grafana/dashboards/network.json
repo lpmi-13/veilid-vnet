@@ -1,0 +1,589 @@
+{
+  "uid": "vnet-network",
+  "title": "Network",
+  "description": "The five nodes and the ten pairs between them.",
+  "tags": [
+    "vnet"
+  ],
+  "editable": true,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m"
+    ]
+  },
+  "schemaVersion": 41,
+  "graphTooltip": 1,
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "nodeGraph",
+      "title": "Network",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 17
+      },
+      "targets": [
+        {
+          "refId": "nodes",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "label_replace(label_replace(max by (node) (veilid_peers{kind=\"live\"}) or max by (node) (up{job=\"vnet\"}) * 0, \"id\", \"$1\", \"node\", \"(.+)\"), \"title\", \"$1\", \"node\", \"(.+)\")",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "nodestate",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "label_map(label_copy(label_replace(label_replace(topk by (node) (1, max by (node, state) (veilid_state)) or label_set(max by (node) (up{job=\"vnet\"}) == 0, \"state\", \"unreachable\"), \"id\", \"$1\", \"node\", \"(.+)\"), \"title\", \"$1\", \"node\", \"(.+)\"), \"state\", \"secondarystat\", \"state\", \"color\"), \"color\", \"ready\", \"#73BF69\", \"full\", \"#FADE2A\", \"strong\", \"#FADE2A\", \"good\", \"#FADE2A\", \"fair\", \"#FADE2A\", \"weak\", \"#FADE2A\", \"attaching\", \"#FF9830\", \"detaching\", \"#F2495C\", \"detached\", \"#F2495C\", \"down\", \"#F2495C\", \"unreachable\", \"#8E8E8E\")",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "posx",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "label_set(vector(0), \"id\", \"veilid-01\") or label_set(vector(143), \"id\", \"veilid-02\") or label_set(vector(88), \"id\", \"veilid-03\") or label_set(vector(-88), \"id\", \"veilid-04\") or label_set(vector(-143), \"id\", \"veilid-05\")",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "posy",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "label_set(vector(-150), \"id\", \"veilid-01\") or label_set(vector(-46), \"id\", \"veilid-02\") or label_set(vector(121), \"id\", \"veilid-03\") or label_set(vector(121), \"id\", \"veilid-04\") or label_set(vector(-46), \"id\", \"veilid-05\")",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "edges",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "label_replace(label_replace(label_replace(sum by (pair) (rate(vnet_flow_bytes_total{dir=\"out\"}[1m])) / 1000 > 0, \"id\", \"$1\", \"pair\", \"(.+)\"), \"source\", \"$1\", \"pair\", \"([^|]+)[|].*\"), \"target\", \"$1\", \"pair\", \".*[|]([^|]+)\")",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "edgelat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "label_replace(label_replace(label_replace(avg by (pair) (veilid_peer_latency_seconds{stat=\"average\"}) * 1000 and on (pair) (sum by (pair) (rate(vnet_flow_bytes_total{dir=\"out\"}[1m])) > 0), \"id\", \"$1\", \"pair\", \"(.+)\"), \"source\", \"$1\", \"pair\", \"([^|]+)[|].*\"), \"target\", \"$1\", \"pair\", \".*[|]([^|]+)\")",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "description": "Each circle is a VM's node, with its live peers and its state: green when ready, yellow while attached but not ready, orange when attaching, red when down, grey when its exporter can't be reached. Each edge is a pair with traffic in the last minute: kB per second both ways, as the kernel counts them, and the pair's average round-trip time in ms, as Veilid measures it.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "filter": {
+            "id": "byRefId",
+            "options": "nodes"
+          },
+          "options": {
+            "mode": "reduceRow",
+            "alias": "peers",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "filter": {
+            "id": "byRefId",
+            "options": "nodes"
+          },
+          "options": {
+            "mode": "template",
+            "alias": "mainstat",
+            "template": {
+              "template": "${__data.fields.peers} peers",
+              "decimals": 0
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "filter": {
+            "id": "byRefId",
+            "options": "posx"
+          },
+          "options": {
+            "mode": "reduceRow",
+            "alias": "fixedX",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "filter": {
+            "id": "byRefId",
+            "options": "posy"
+          },
+          "options": {
+            "mode": "reduceRow",
+            "alias": "fixedY",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "filter": {
+            "id": "byRefId",
+            "options": "edges"
+          },
+          "options": {
+            "mode": "reduceRow",
+            "alias": "mainstat",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "filter": {
+            "id": "byRefId",
+            "options": "edgelat"
+          },
+          "options": {
+            "mode": "reduceRow",
+            "alias": "secondarystat",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "filter": {
+            "id": "byRefId",
+            "options": "nodes|nodestate|posx|posy"
+          },
+          "options": {}
+        },
+        {
+          "id": "merge",
+          "filter": {
+            "id": "byRefId",
+            "options": "edges|edgelat"
+          },
+          "options": {}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "nodes": {
+          "arcs": []
+        },
+        "edges": {
+          "mainStatUnit": "kB/s",
+          "secondaryStatUnit": "ms"
+        },
+        "layoutAlgorithm": "layered",
+        "zoomMode": "cooperative"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Nodes ready",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "count(veilid_state{state=\"ready\"})",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 5
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center",
+        "orientation": "auto"
+      },
+      "description": "Nodes attached and ready on the PublicInternet routing domain (of 5)."
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Fence",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(vnet_fence_ok)",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "holds",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "BROKEN",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e8e8e",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center",
+        "orientation": "auto"
+      },
+      "description": "vnet fence-check, repeated every 5 minutes on every VM: nothing reaches the Internet. Empty until the first check, 30 s after the exporter starts."
+    },
+    {
+      "id": 4,
+      "type": "bargauge",
+      "title": "Live peers",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max by (node) (veilid_peers{kind=\"live\"})",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 4,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 4
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true
+      },
+      "description": "Each node needs the other four live to stay ready (four live peers are the minimum)."
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Traffic per node (kernel, out)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 11,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum by (node) (rate(vnet_flow_bytes_total{dir=\"out\"}[$__rate_interval]))",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Pairs by protocol (bytes per second, both ways, last minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum by (pair, proto) (rate(vnet_flow_bytes_total{dir=\"out\"}[1m]))",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "proto",
+            "rowField": "pair",
+            "valueField": "Value",
+            "emptyValue": "zero"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "pair\\proto": "pair"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "pair\\proto",
+            "desc": false
+          }
+        ]
+      },
+      "description": "The kernel's counters (nftables, independent of Veilid), split by IP protocol. QUIC and UDP both count as udp; WebSocket counts as tcp."
+    }
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "vnet"
+      ],
+      "asDropdown": false,
+      "title": "vnet",
+      "includeVars": false
+    }
+  ]
+}

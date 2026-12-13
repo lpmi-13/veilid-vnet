@@ -1,0 +1,4 @@
+
+# vnet: prefer IPv4. The IPv6 default route Veilid needs points at a gateway that doesn't
+# exist, so anything that tried IPv6 first (timesyncd, say) would stall (plan §3, S13).
+precedence ::ffff:0:0/96  100

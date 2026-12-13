@@ -1,0 +1,25 @@
+#!/usr/sbin/nft -f
+# Kernel flow counters (plan §4.4.3): one dynamic set per direction and family, keyed on the
+# peer's sim address and the protocol, each element with its own counter. No per-peer rules.
+# vnet-exporter reads them with: nft -j list set inet vnet_flows <set>
+
+table inet vnet_flows
+delete table inet vnet_flows
+
+table inet vnet_flows {
+  set peers_in4 { type ipv4_addr . inet_proto; flags dynamic; counter; size 256; }
+  set peers_out4 { type ipv4_addr . inet_proto; flags dynamic; counter; size 256; }
+  set peers_in6 { type ipv6_addr . inet_proto; flags dynamic; counter; size 256; }
+  set peers_out6 { type ipv6_addr . inet_proto; flags dynamic; counter; size 256; }
+
+  chain in {
+    type filter hook input priority -10; policy accept;
+    ip saddr 170.64.0.11-170.64.0.15 update @peers_in4 { ip saddr . meta l4proto }
+    ip6 saddr 2a03:b0c0::/48 update @peers_in6 { ip6 saddr . meta l4proto }
+  }
+  chain out {
+    type filter hook output priority -10; policy accept;
+    ip daddr 170.64.0.11-170.64.0.15 update @peers_out4 { ip daddr . meta l4proto }
+    ip6 daddr 2a03:b0c0::/48 update @peers_out6 { ip6 daddr . meta l4proto }
+  }
+}

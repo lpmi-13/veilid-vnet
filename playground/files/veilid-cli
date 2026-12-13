@@ -1,0 +1,6 @@
+#!/bin/sh
+# veilid-cli against this VM's node. With no arguments it opens the TUI; otherwise it runs
+# as given, e.g. veilid-cli -e entries (anything that isn't a CLI command goes to the debug
+# API, so it is -e entries, not -e "debug entries").
+[ $# -eq 0 ] && set -- -t
+exec /usr/local/lib/vnet/veilid-cli "$@"

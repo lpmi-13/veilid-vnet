@@ -1,0 +1,13 @@
+# Plan §4.2 step 2, on nodes 2 to 5: fetch the network key before every start of the node.
+# It must be its own unit: veilid.service's IP filter is cgroup BPF, which also covers its
+# ExecStartPre commands, so a fetch there couldn't reach 172.16.0.2. No RemainAfterExit, so
+# each start of veilid.service pulls it in again.
+[Unit]
+Description=vnet: fetch the network key from veilid-01
+ConditionHost=!veilid-01
+After=vnet-net.service network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vnet getkey
+TimeoutStartSec=infinity
