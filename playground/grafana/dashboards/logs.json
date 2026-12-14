@@ -1,0 +1,97 @@
+{
+  "uid": "vnet-logs",
+  "title": "Logs",
+  "description": "Live and recent logs from the five VMs, with warning and error counts.",
+  "tags": ["vnet"],
+  "editable": true,
+  "refresh": "5s",
+  "time": {"from": "now-30m", "to": "now"},
+  "schemaVersion": 41,
+  "graphTooltip": 0,
+  "templating": {"list": [
+    {
+      "name": "node", "label": "VM", "type": "custom",
+      "query": "veilid-01,veilid-02,veilid-03,veilid-04,veilid-05",
+      "multi": true, "includeAll": true,
+      "current": {"text": "All", "value": "$__all"},
+      "options": [
+        {"text": "All", "value": "$__all", "selected": true},
+        {"text": "veilid-01", "value": "veilid-01"},
+        {"text": "veilid-02", "value": "veilid-02"},
+        {"text": "veilid-03", "value": "veilid-03"},
+        {"text": "veilid-04", "value": "veilid-04"},
+        {"text": "veilid-05", "value": "veilid-05"}
+      ]
+    },
+    {
+      "name": "unit", "label": "Service", "type": "custom",
+      "query": "veilid.service,vnet-exporter.service,vnet-net.service,vnet-egress.service,grafana.service,victoriametrics.service,victorialogs.service,systemd-journal-upload.service",
+      "multi": true, "includeAll": true,
+      "current": {"text": "veilid.service", "value": "veilid.service"},
+      "options": [
+        {"text": "All", "value": "$__all"},
+        {"text": "veilid.service", "value": "veilid.service", "selected": true},
+        {"text": "vnet-exporter.service", "value": "vnet-exporter.service"},
+        {"text": "vnet-net.service", "value": "vnet-net.service"},
+        {"text": "vnet-egress.service", "value": "vnet-egress.service"},
+        {"text": "grafana.service", "value": "grafana.service"},
+        {"text": "victoriametrics.service", "value": "victoriametrics.service"},
+        {"text": "victorialogs.service", "value": "victorialogs.service"},
+        {"text": "systemd-journal-upload.service", "value": "systemd-journal-upload.service"}
+      ]
+    },
+    {
+      "name": "level", "label": "Level", "type": "custom",
+      "query": "error,warning,notice,info,debug,trace",
+      "multi": true, "includeAll": true,
+      "current": {"text": "All", "value": "$__all"},
+      "options": [
+        {"text": "All", "value": "$__all", "selected": true},
+        {"text": "error", "value": "error"},
+        {"text": "warning", "value": "warning"},
+        {"text": "notice", "value": "notice"},
+        {"text": "info", "value": "info"},
+        {"text": "debug", "value": "debug"},
+        {"text": "trace", "value": "trace"}
+      ]
+    }
+  ]},
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Warnings and errors over time",
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vlogs"},
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 8},
+      "targets": [{
+        "refId": "A", "editorMode": "code", "queryType": "statsRange",
+        "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vlogs"},
+        "expr": "_HOSTNAME:$node _SYSTEMD_UNIT:$unit level:in(\"warning\",\"error\") | stats by (_HOSTNAME, level) count() as events",
+        "legendFormat": "{{_HOSTNAME}} {{level}}"
+      }],
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "palette-classic"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 2, "type": "logs", "title": "Recent warnings and errors",
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vlogs"},
+      "gridPos": {"x": 0, "y": 8, "w": 24, "h": 9},
+      "targets": [{
+        "refId": "A", "editorMode": "code", "queryType": "instant",
+        "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vlogs"},
+        "expr": "_HOSTNAME:$node _SYSTEMD_UNIT:$unit level:in(\"warning\",\"error\") | sort by (_time) desc | limit 150 | format \"[<_HOSTNAME> <_SYSTEMD_UNIT>] <_msg>\""
+      }],
+      "options": {"showTime": true, "showLabels": true, "wrapLogMessage": true, "sortOrder": "Descending"}
+    },
+    {
+      "id": 3, "type": "logs", "title": "Live logs (refreshes every 5 seconds; Explore offers live tail)",
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vlogs"},
+      "gridPos": {"x": 0, "y": 17, "w": 24, "h": 12},
+      "targets": [{
+        "refId": "A", "editorMode": "code", "queryType": "instant",
+        "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vlogs"},
+        "expr": "_HOSTNAME:$node _SYSTEMD_UNIT:$unit level:$level | sort by (_time) desc | limit 300 | format \"[<_HOSTNAME> <_SYSTEMD_UNIT>] <_msg>\""
+      }],
+      "options": {"showTime": true, "showLabels": true, "wrapLogMessage": true, "sortOrder": "Descending"}
+    }
+  ],
+  "links": []
+}

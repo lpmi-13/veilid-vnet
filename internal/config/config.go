@@ -52,7 +52,8 @@ daemon: { enabled: false }
 client_api: { ipc_enabled: true, ipc_directory: '{{.IPCDir}}', network_enabled: false }
 auto_attach: true
 logging:
-  system: { enabled: false }
+  # Journald carries structured severity, VM name and unit to VictoriaLogs.
+  system: { enabled: true, level: info }
   terminal: { enabled: false }
   api: { enabled: false }
   file: { enabled: true, path: '{{.LogFile}}', append: true, level: info }

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # The veilid-vnet playground image: one image for all five VMs. It holds stock veilid-server
-# and veilid-cli, the vnet tools, tshark, VictoriaMetrics and Grafana, and no keys: the
+# and veilid-cli, the vnet tools, tshark, VictoriaMetrics, VictoriaLogs and Grafana, and no keys: the
 # network key and every node key are made at run time (plan §4.6).
 #
 # Build from the repository root with playground/publish.sh. It passes VEILID_IMAGE, the
@@ -33,18 +33,27 @@ ARG VNET_VERSION=dev
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VNET_VERSION}" -o /out/ ./cmd/...
 
-# --- VictoriaMetrics and a trimmed Grafana, checked against their published checksums ---
+# --- Metrics, logs and a trimmed Grafana, checked against their published checksums ---
 FROM ${GOLANG} AS dashboard
 ADD --checksum=sha256:e79ed8a7f4c83d5ec11f14e701120ed79d6724a8d613b82c3bcc1505edb0c311 \
     https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/v1.158.0/victoria-metrics-linux-amd64-v1.158.0.tar.gz \
     /tmp/victoria-metrics.tar.gz
+ADD --checksum=sha256:6b6dd5d6a19ea0402d1919a5326061b17203612b6d393574c4458920d179a69f \
+    https://github.com/VictoriaMetrics/VictoriaLogs/releases/download/v1.56.0/victoria-logs-linux-amd64-v1.56.0.tar.gz \
+    /tmp/victoria-logs.tar.gz
+ADD --checksum=sha256:df4348621321aa69f146c7d9583b740338eaef24a55f4fac9f9d1de03ee81cc8 \
+    https://github.com/VictoriaMetrics/victorialogs-datasource/releases/download/v0.36.1/victoriametrics-logs-datasource-v0.36.1.tar.gz \
+    /tmp/victorialogs-plugin.tar.gz
 ADD --checksum=sha256:536489fe267a1679697abd4b389223e0ed3a58a94837590ca4cf422ffe8c8d23 \
     https://dl.grafana.com/oss/release/grafana-13.4.0.linux-amd64.tar.gz \
     /tmp/grafana.tar.gz
 COPY playground/trim-grafana.sh /tmp/
-RUN mkdir -p /out/bin /out/opt/grafana \
+RUN mkdir -p /out/bin /out/opt/grafana /out/plugins \
     && tar -xzf /tmp/victoria-metrics.tar.gz -C /out/bin \
+    && tar -xzf /tmp/victoria-logs.tar.gz -C /out/bin \
+    && tar -xzf /tmp/victorialogs-plugin.tar.gz -C /out/plugins \
     && strip /out/bin/victoria-metrics-prod \
+    && strip /out/bin/victoria-logs-prod \
     && tar -xzf /tmp/grafana.tar.gz -C /out/opt/grafana --strip-components=1 --no-same-owner \
     && /tmp/trim-grafana.sh /out/opt/grafana \
     && chmod -R go-w /out
@@ -59,17 +68,19 @@ RUN mkdir -p /out/bin /out/opt/grafana \
 FROM ${ROOTFS} AS grafana-db
 USER root
 COPY --from=dashboard /out/opt/grafana /opt/grafana
+COPY --from=dashboard /out/plugins /tmp/vnet-grafana-plugins
 COPY playground/grafana /usr/share/vnet/grafana
 RUN --mount=type=tmpfs,target=/var/lib/grafana <<'EOF'
 set -eu
-mkdir -p /var/log/grafana /usr/share/vnet/grafana/provisioning/plugins /usr/share/vnet/grafana/provisioning/alerting
+mkdir -p /var/log/grafana /var/lib/grafana/plugins /usr/share/vnet/grafana/provisioning/plugins /usr/share/vnet/grafana/provisioning/alerting
+cp -a /tmp/vnet-grafana-plugins/. /var/lib/grafana/plugins/
 cd /opt/grafana
 bin/grafana server --homepath=/opt/grafana --config=/usr/share/vnet/grafana/grafana.ini >/tmp/grafana.log 2>&1 &
 pid=$!
 ok=
 for _ in $(seq 1 900); do
   n="$(curl -fsS 'http://127.0.0.1:3000/api/search?type=dash-db' 2>/dev/null | grep -o '"type":"dash-db"' | wc -l)" || n=0
-  if [ "$n" -ge 3 ]; then ok=1; break; fi
+  if [ "$n" -ge 4 ]; then ok=1; break; fi
   sleep 0.2
 done
 # Errors logged while it ran fail the build. Its shutdown logs some of its own.
@@ -102,13 +113,14 @@ ENV HOME=/root
 RUN echo "wireshark-common wireshark-common/install-setuid boolean false" | debconf-set-selections \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-       ca-certificates curl iproute2 iputils-ping jq less nftables procps python3 tshark \
+       ca-certificates curl iproute2 iputils-ping jq less nftables procps python3 systemd-journal-remote tshark \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --home-dir /var/lib/grafana --no-create-home --shell /usr/sbin/nologin grafana
 
 COPY --link --chown=0:0 --from=dashboard /out/opt/grafana /opt/grafana
 COPY --chown=grafana:grafana --from=grafana-db /out/grafana /var/lib/grafana
 COPY --link --chown=0:0 --from=dashboard /out/bin/victoria-metrics-prod /usr/local/bin/victoria-metrics
+COPY --link --chown=0:0 --from=dashboard /out/bin/victoria-logs-prod /usr/local/bin/victoria-logs
 COPY --link --chown=0:0 --from=veilid /veilid-server /usr/local/bin/veilid-server
 COPY --link --chown=0:0 --from=veilid /veilid-cli /usr/local/lib/vnet/veilid-cli
 
@@ -121,6 +133,7 @@ RUN --mount=type=bind,source=dissector,target=/tmp/dissector-src \
     && vnet version \
     && vnet-exporter -h 2>&1 | grep -q -- -listen \
     && victoria-metrics --version \
+    && victoria-logs --version \
     && /opt/grafana/bin/grafana --version \
     && cp -r /tmp/dissector-src /tmp/dissector \
     && chown -R nobody /tmp/dissector \

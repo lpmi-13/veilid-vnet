@@ -2,8 +2,9 @@
 # Install vnet into a root filesystem from a staging directory laid out like this one:
 #   bin/vnet  units/  nftables/  files/  share/
 # and, optionally, bin/vnet-exporter, bin/{veilid-server,veilid-cli}, bin/victoria-metrics-prod,
+# bin/victoria-logs-prod,
 # opt/grafana/ and var/lib/grafana/ (a Grafana data directory made by a first start).
-# The Dockerfile puts Veilid, VictoriaMetrics and Grafana in place in their own layers first,
+# The Dockerfile puts Veilid, VictoriaMetrics, VictoriaLogs and Grafana in place in their own layers first,
 # so their parts are optional here: whatever is staged is installed, and whatever is in place
 # is set up. scripts/stage-playground.sh stages everything on a stock VM.
 # usage: install.sh <staging-dir>
@@ -27,6 +28,12 @@ if [ -f "$src/bin/victoria-metrics-prod" ]; then
 fi
 if [ -x /usr/local/bin/victoria-metrics ]; then
   install -d -m 700 /var/lib/victoria-metrics
+fi
+if [ -f "$src/bin/victoria-logs-prod" ]; then
+  install -D -m 755 "$src/bin/victoria-logs-prod" /usr/local/bin/victoria-logs
+fi
+if [ -x /usr/local/bin/victoria-logs ]; then
+  install -d -m 700 /var/lib/victoria-logs
 fi
 if [ -d "$src/opt/grafana" ]; then
   rm -rf /opt/grafana
@@ -56,6 +63,8 @@ if [ -d /usr/share/vnet/grafana ]; then
 fi
 install -D -m 644 "$src/files/veilid-client.conf" /root/.config/veilid/veilid-client.conf
 install -D -m 644 "$src/files/modules-load.conf" /etc/modules-load.d/vnet.conf
+install -D -m 644 "$src/files/journal-upload.conf" /etc/systemd/journal-upload.conf
+install -D -m 644 "$src/files/journal-upload-override.conf" /etc/systemd/system/systemd-journal-upload.service.d/vnet.conf
 
 if ! grep -q '^precedence ::ffff:0:0/96' /etc/gai.conf 2>/dev/null; then
   cat "$src/files/gai.conf.append" >> /etc/gai.conf
@@ -66,6 +75,10 @@ units=(vnet-egress.service vnet-net.service vnet-keyserve.service veilid.service
 # The dashboard's units are enabled only where their programs are installed.
 [ -x /usr/local/bin/vnet-exporter ] && units+=(vnet-exporter.service)
 [ -x /usr/local/bin/victoria-metrics ] && units+=(victoriametrics.service)
+[ -x /usr/local/bin/victoria-logs ] && units+=(victorialogs.service)
 [ -x /opt/grafana/bin/grafana ] && units+=(grafana.service)
+if [ -x /usr/lib/systemd/systemd-journal-upload ] || [ -x /lib/systemd/systemd-journal-upload ]; then
+  units+=(systemd-journal-upload.service)
+fi
 systemctl enable "${units[@]}"
 echo "vnet installed: ${units[*]}"

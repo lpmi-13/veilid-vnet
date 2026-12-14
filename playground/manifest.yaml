@@ -23,6 +23,7 @@ markdown: |
   - `vnet watch` shows each Veilid message on this VM as it passes, with both ends named.
   - `veilid-cli` opens the node's own console (`veilid-cli -e entries` for one command).
   - The **Network** tab is Grafana, with Network, Flows and Node dashboards.
+  - The **Logs** dashboard in that tab streams logs from every VM and tracks warnings and errors.
 
   `/usr/share/vnet/tour.md` has short experiments, each saying where to look.
 playground:
@@ -36,7 +37,7 @@ playground:
       default: true
       welcome: This is veilid-01, the bootstrap node. It also serves the network key and runs the dashboard.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v3@sha256:860e5a426fc780d134f0b356e578f52adf33b3715b12d2f758cf2dfb867b7f50
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v4@sha256:a74e36887636b19e501fb3510ed421a3d446eba0e90a07caf83dec40aabe51c6
       mount: /
       size: 12GiB
     network:
@@ -52,7 +53,7 @@ playground:
       default: true
       welcome: This is veilid-02.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v3@sha256:860e5a426fc780d134f0b356e578f52adf33b3715b12d2f758cf2dfb867b7f50
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v4@sha256:a74e36887636b19e501fb3510ed421a3d446eba0e90a07caf83dec40aabe51c6
       mount: /
       size: 12GiB
     network:
@@ -68,7 +69,7 @@ playground:
       default: true
       welcome: This is veilid-03.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v3@sha256:860e5a426fc780d134f0b356e578f52adf33b3715b12d2f758cf2dfb867b7f50
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v4@sha256:a74e36887636b19e501fb3510ed421a3d446eba0e90a07caf83dec40aabe51c6
       mount: /
       size: 12GiB
     network:
@@ -84,7 +85,7 @@ playground:
       default: true
       welcome: This is veilid-04.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v3@sha256:860e5a426fc780d134f0b356e578f52adf33b3715b12d2f758cf2dfb867b7f50
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v4@sha256:a74e36887636b19e501fb3510ed421a3d446eba0e90a07caf83dec40aabe51c6
       mount: /
       size: 12GiB
     network:
@@ -100,7 +101,7 @@ playground:
       default: true
       welcome: This is veilid-05.
     drives:
-    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v3@sha256:860e5a426fc780d134f0b356e578f52adf33b3715b12d2f758cf2dfb867b7f50
+    - source: oci://ghcr.io/lpmi-13/veilid-vnet-rootfs:v4@sha256:a74e36887636b19e501fb3510ed421a3d446eba0e90a07caf83dec40aabe51c6
       mount: /
       size: 12GiB
     network:

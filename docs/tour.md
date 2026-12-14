@@ -29,6 +29,14 @@ come from a test run on 2026-12-13. Yours will differ a little.
 - Experiments 5 to 9 change a node. Each one ends with how to undo it.
 - The **Network** tab is Grafana. You can view it without signing in. To edit, sign in as
   `admin` with the password `admin`.
+- Open **Logs** from the dashboard links in the Network tab. Pick a VM, service and log level;
+  the page refreshes every 5 seconds. The top graph counts warnings and errors over time, and
+  the middle panel keeps the recent matching lines. In Grafana Explore, select VictoriaLogs
+  and click **Live** for a continuous tail. The default Veilid log level is Info, so Debug and
+  Trace entries appear only after you enable them on a node with
+  `veilid-cli -e "log system debug"` (or `trace`). Set it back with
+  `veilid-cli -e "log system info"` when done. Use `log file debug` and `log file info`
+  separately if you also want the local `vnet logs` file at that level.
 
 ## 1. Send an app message
 

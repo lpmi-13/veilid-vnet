@@ -1,0 +1,17 @@
+# On veilid-01: receives journals from the five VMs for the Logs dashboard.
+[Unit]
+Description=VictoriaLogs (vnet)
+ConditionHost=veilid-01
+After=network.target vnet-net.service
+
+[Service]
+ExecStart=/usr/local/bin/victoria-logs -httpListenAddr=172.16.0.2:9428 \
+  -storageDataPath=/var/lib/victoria-logs -retentionPeriod=2d \
+  -retention.maxDiskSpaceUsageBytes=256MiB -memory.allowedBytes=128MiB
+Restart=always
+RestartSec=3
+IPAddressDeny=any
+IPAddressAllow=172.16.0.0/24
+
+[Install]
+WantedBy=multi-user.target

@@ -31,6 +31,28 @@ After 16 minutes at 512 MiB, `veilid-01` used 278 MiB and had 191 MiB available.
 `tshark` peaked at 193 MiB on a 19,000-frame capture, and at 187 MiB with `-M 2000`. So
 `vnet watch` fits on the 512 MiB VMs, but not beside Grafana on a 512 MiB `veilid-01`.
 
+## Five-VM log pipeline (2026-12-14)
+
+The VictoriaLogs build was staged on a stock five-VM playground. Each VM had one vCPU and
+512 MiB of RAM, including `veilid-01`; the published manifest gives `veilid-01` 1 GiB.
+All five nodes reached `network ready` and passed the egress fence check. Each journal uploader
+was active, and VictoriaLogs received 47 to 50 Veilid records from each VM shortly after boot.
+
+Grafana's Logs dashboard loaded in a browser with VM, service and severity filters. Controlled
+warning and error records appeared in both the count-over-time graph and recent-lines panel.
+The Grafana Live WebSocket accepted a connection through `labctl port-forward`; the playground
+web tab's WebSocket path was not separately tested. Veilid's own info-level messages included
+syslog `notice`, so the severity menu includes both Notice and Info.
+
+After opening the dashboard and querying the logs, `veilid-01` had 123 MiB available out of
+469 MiB reported by `free -m`. Each of the other four VMs had about 380 MiB available.
+Grafana, VictoriaLogs and VictoriaMetrics were active without restarts; their cgroup memory
+peaks were 285 MB, 91 MB and 43 MB respectively. The stock VM's root filesystem used
+3.7 GiB of 20 GiB, within the manifest's 12 GiB disk size. These are short-run measurements;
+the log store is capped at 256 MiB and keeps at most two days of data. `vnet watch` was not
+run concurrently with the dashboard on the 512 MiB stock `veilid-01`; the manifest's extra
+512 MiB remains useful for captures there.
+
 ## The Node Graph recipe (P3)
 
 These are facts about Grafana 13.4.0, checked in its code and in a browser:
